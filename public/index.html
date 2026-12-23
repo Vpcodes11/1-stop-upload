@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BulkPost — one video, every platform</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">▶</span> BulkPost</div>
+  <div class="sub">Upload once. Publish to every platform, in every format.</div>
+</header>
+
+<div id="toast" class="toast" hidden></div>
+
+<main>
+  <section class="card" id="setupCard">
+    <div class="card-head">
+      <h2>Setup</h2>
+      <button class="ghost" id="advancedBtn">Advanced</button>
+    </div>
+    <div id="setupList" class="setup-list"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>1 · Connected accounts</h2>
+    </div>
+    <div class="connect-row" id="connectRow"></div>
+    <div id="accountList" class="accounts"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>2 · Video</h2></div>
+    <label id="drop" class="drop">
+      <input id="file" type="file" accept="video/*" hidden>
+      <div class="drop-empty">
+        <strong>Drop a video here</strong> or click to choose<br>
+        <small>MP4, MOV, WebM… any size or shape — it's converted for each platform</small>
+      </div>
+      <div class="drop-file" hidden><span id="fileName"></span> <span id="fileMeta" class="muted"></span></div>
+    </label>
+
+    <div id="previews" class="previews" hidden>
+      <div class="fit-toggle">
+        <span>Fit:</span>
+        <label><input type="radio" name="fit" value="blur" checked> Fit with blurred background</label>
+        <label><input type="radio" name="fit" value="crop"> Crop to fill</label>
+      </div>
+      <div class="frames">
+        <figure><div class="frame vertical"><video muted loop playsinline class="bg"></video><video muted loop playsinline class="fg"></video></div><figcaption>9:16 · Reels, Shorts, Spotlight, Stories, Threads</figcaption></figure>
+        <figure><div class="frame landscape"><video muted loop playsinline class="bg"></video><video muted loop playsinline class="fg"></video></div><figcaption>16:9 · YouTube, Facebook video</figcaption></figure>
+        <figure><div class="frame square"><video muted loop playsinline class="bg"></video><video muted loop playsinline class="fg"></video></div><figcaption>1:1 · Facebook square</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>3 · Details</h2></div>
+    <div class="grid2">
+      <label class="field"><span>Title <small class="muted">(YouTube & Facebook)</small></span><input id="title" maxlength="100" placeholder="My awesome video"></label>
+      <label class="field"><span>Tags <small class="muted">(comma separated, YouTube)</small></span><input id="tags" placeholder="travel, vlog"></label>
+    </div>
+    <label class="field"><span>Caption</span><textarea id="caption" rows="4" placeholder="Write once — used everywhere unless overridden below. #hashtags welcome"></textarea></label>
+    <details class="overrides">
+      <summary>Customise caption per platform</summary>
+      <div id="overrideFields"></div>
+    </details>
+    <div class="grid2">
+      <label class="field"><span>YouTube visibility</span>
+        <select id="privacy"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select>
+      </label>
+      <label class="field"><span>Schedule <small class="muted">(leave empty to post now)</small></span><input id="schedule" type="datetime-local"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>4 · Where to post</h2>
+      <div class="head-actions"><button class="ghost" id="selAll">Select all</button><button class="ghost" id="selNone">Clear</button></div>
+    </div>
+    <div id="targets" class="targets"><p class="muted">Connect an account first.</p></div>
+  </section>
+
+  <div class="publish-bar">
+    <div id="summary" class="muted">Nothing selected</div>
+    <div class="progress" id="progress" hidden><div></div></div>
+    <button id="publish" class="primary" disabled>Publish</button>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2>Activity</h2></div>
+    <div id="jobs" class="jobs"><p class="muted">No posts yet.</p></div>
+  </section>
+</main>
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <div class="dlg-head"><h3 id="dlgTitle"></h3><button value="cancel" class="ghost" aria-label="Close">✕</button></div>
+    <div id="dlgBody"></div>
+    <div class="dlg-foot"><span id="dlgMsg" class="muted"></span><button value="cancel" class="ghost">Cancel</button><button id="dlgSave" class="primary" value="save">Save</button></div>
+  </form>
+</dialog>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

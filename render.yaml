@@ -1,0 +1,18 @@
+# One-click deploy on Render (render.com → New → Blueprint → pick this repo).
+# A persistent disk (paid "starter" plan) keeps connected accounts and settings across restarts.
+services:
+  - type: web
+    name: bulkpost
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    envVars:
+      - key: APP_PASSWORD
+        sync: false        # Render asks you for it during setup
+      - key: DISABLE_TUNNEL
+        value: "1"
+    disk:
+      name: data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 10
