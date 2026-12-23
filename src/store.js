@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const DATA_DIR = path.resolve('data');
+export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 export const MEDIA_DIR = path.join(DATA_DIR, 'media');
 for (const d of [DATA_DIR, UPLOAD_DIR, MEDIA_DIR]) fs.mkdirSync(d, { recursive: true });

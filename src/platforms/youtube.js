@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { config, redirectUri } from '../config.js';
-import { request } from '../http.js';
+import { external, request } from '../http.js';
 import { accounts } from '../store.js';
 
 const SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
@@ -12,7 +12,7 @@ export function authUrl(state) {
     client_id: config.google.clientId, redirect_uri: redirectUri('youtube'), response_type: 'code',
     scope: SCOPES, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state,
   });
-  return u.toString();
+  return external(u);
 }
 
 export async function handleCallback(code) {

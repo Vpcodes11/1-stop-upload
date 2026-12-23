@@ -1,5 +1,5 @@
 import { config, redirectUri } from '../config.js';
-import { request, poll } from '../http.js';
+import { external, request, poll } from '../http.js';
 import { accounts } from '../store.js';
 
 const API = 'https://graph.threads.net/v1.0';
@@ -10,7 +10,7 @@ export function authUrl(state) {
     client_id: config.threads.appId, redirect_uri: redirectUri('threads'),
     scope: 'threads_basic,threads_content_publish', response_type: 'code', state,
   });
-  return u.toString();
+  return external(u);
 }
 
 export async function handleCallback(code) {

@@ -49,3 +49,11 @@ src/platforms/*.js     one module per platform
 public/                dashboard (no build step)
 data/                  settings, tokens, videos: keep private
 ```
+
+## Testing with dummy data
+
+```bash
+npm run test:e2e
+```
+
+This runs the real app, real ffmpeg and a headless browser against fake Facebook, Instagram, Threads, YouTube and Snapchat APIs (`tests/mock-platforms.mjs`). The test enters keys, connects all accounts through OAuth, publishes one video to all 11 formats, retries a simulated outage, and checks the size, length and codec of every video each fake platform received. It needs Playwright: `npm i -D playwright && npx playwright install chromium`.

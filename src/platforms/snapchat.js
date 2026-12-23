@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { config, redirectUri } from '../config.js';
-import { request } from '../http.js';
+import { external, request } from '../http.js';
 import { accounts } from '../store.js';
 
 const API = 'https://businessapi.snapchat.com';
@@ -25,7 +25,7 @@ export function authUrl(state) {
   u.search = new URLSearchParams({
     client_id: config.snap.clientId, redirect_uri: redirectUri('snapchat'), response_type: 'code', scope: ENDPOINTS.scope, state,
   });
-  return u.toString();
+  return external(u);
 }
 
 export async function handleCallback(code) {

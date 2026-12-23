@@ -1,6 +1,16 @@
 // Small fetch wrapper that throws readable errors.
-export async function request(url, { method = 'GET', query, form, json, headers = {}, body, raw } = {}) {
+
+// Test hook: with MOCK_API_URL set, every external platform URL is sent to a mock server instead
+// (https://graph.facebook.com/x → MOCK_API_URL/graph.facebook.com/x). Used by tests/e2e.mjs.
+export function external(url) {
+  const mock = process.env.MOCK_API_URL;
+  if (!mock) return String(url);
   const u = new URL(url);
+  if (['localhost', '127.0.0.1'].includes(u.hostname)) return u.toString();
+  return `${mock.replace(/\/$/, '')}/${u.host}${u.pathname}${u.search}`;
+}
+export async function request(url, { method = 'GET', query, form, json, headers = {}, body, raw } = {}) {
+  const u = new URL(external(url));
   if (query) for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null) u.searchParams.set(k, v);
   const init = { method, headers: { ...headers } };
   if (form) {

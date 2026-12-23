@@ -57,7 +57,7 @@ app.get('/auth/:provider', (req, res) => {
   const p = providers[req.params.provider];
   if (!p) return res.status(404).send('Unknown provider');
   if (!p.configured()) return res.redirect(`/?setup=${req.params.provider}&error=${encodeURIComponent('Add your API keys for this platform first')}`);
-  if (HTTPS_ONLY.includes(req.params.provider) && !redirectUri(req.params.provider).startsWith('https://')) {
+  if (!process.env.MOCK_API_URL && HTTPS_ONLY.includes(req.params.provider) && !redirectUri(req.params.provider).startsWith('https://')) {
     return res.redirect(`/?error=${encodeURIComponent('This platform needs an https address. Wait for the public link to come up (top of the page) or set a Public URL in Setup.')}`);
   }
   res.redirect(p.authUrl(newState(req.params.provider)));

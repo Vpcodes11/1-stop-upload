@@ -1,6 +1,6 @@
 // Facebook Pages + Instagram (professional accounts linked to a Page) via Facebook Login.
 import { config, redirectUri } from '../config.js';
-import { request, poll } from '../http.js';
+import { external, request, poll } from '../http.js';
 import { accounts } from '../store.js';
 
 const G = () => `https://graph.facebook.com/${config.meta.version}`;
@@ -15,7 +15,7 @@ export function authUrl(state) {
     client_id: config.meta.appId, redirect_uri: redirectUri('facebook'), state,
     scope: SCOPES.join(','), response_type: 'code',
   });
-  return u.toString();
+  return external(u);
 }
 
 export async function handleCallback(code) {
