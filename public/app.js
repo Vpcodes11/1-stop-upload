@@ -1,23 +1,36 @@
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtDur = (s) => (s >= 3600 ? `${Math.round(s / 3600)}h` : s >= 60 ? `${Math.round(s / 60)}min` : `${s}s`);
+const fmtDur = (s) => (s >= 3600 ? `${Math.round(s / 3600)}h` : s >= 60 ? `${Math.round(s / 60)} min` : `${Math.round(s)}s`);
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(t).toLocaleDateString(); };
 
+// Platform marks (simple, recognisable glyphs)
+const ICON = {
+  facebook: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 8h3V4h-3c-2.8 0-4.5 1.8-4.5 4.6V11H7v4h2.5v9h4v-9h3l.5-4h-3.5V8.8c0-.5.3-.8.5-.8z"/></svg>',
+  instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6" fill="currentColor"/></svg>',
+  threads: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M16.5 11.5c-.4-3-2.3-4.5-4.6-4.5-2.8 0-4.7 2.2-4.7 5s1.9 5 4.8 5c2.4 0 3.8-1.4 3.8-3.2 0-1.9-1.7-2.8-3.6-2.8-1.6 0-2.7.8-2.7 2s1.1 1.9 2.4 1.9c2.4 0 3.9-1.9 3.9-4.6"/><path d="M18.5 7.5A8 8 0 1 0 19.4 16"/></svg>',
+  youtube: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M9.5 7.8v8.4l7-4.2z"/></svg>',
+  snapchat: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.5c2.9 0 4.8 2.2 4.8 5v2.2l1.6-.5c.6-.2 1.1.6.5 1l-1.9 1.2c.5 1.6 1.8 2.9 3.3 3.4.5.2.4.8-.1 1-.8.3-1.7.4-2 .8-.2.4-.1 1-.6 1.1-.8.2-1.6-.3-2.6.2-1 .6-1.7 1.6-3 1.6s-2-1-3-1.6c-1-.5-1.8 0-2.6-.2-.5-.1-.4-.7-.6-1.1-.3-.4-1.2-.5-2-.8-.5-.2-.6-.8-.1-1 1.5-.5 2.8-1.8 3.3-3.4L5.1 11.2c-.6-.4-.1-1.2.5-1l1.6.5V8.5c0-2.8 1.9-5 4.8-5z"/></svg>',
+};
+const pf = (p, sm) => `<span class="pf ${p}${sm ? ' sm' : ''}">${ICON[p] || ''}</span>`;
 const PROVIDERS = [
-  { key: 'facebook', label: 'Facebook + Instagram', dots: ['facebook', 'instagram'] },
-  { key: 'threads', label: 'Threads', dots: ['threads'] },
-  { key: 'youtube', label: 'YouTube', dots: ['youtube'] },
-  { key: 'snapchat', label: 'Snapchat', dots: ['snapchat'] },
+  { key: 'facebook', label: 'Facebook & Instagram', platforms: ['facebook', 'instagram'], blurb: 'Facebook Pages and the Instagram accounts linked to them' },
+  { key: 'threads', label: 'Threads', platforms: ['threads'], blurb: 'Your Threads profile' },
+  { key: 'youtube', label: 'YouTube', platforms: ['youtube'], blurb: 'Your YouTube channel' },
+  { key: 'snapchat', label: 'Snapchat', platforms: ['snapchat'], blurb: 'Your Snapchat Public Profile (needs Snap approval)' },
 ];
+const ORDER = ['facebook', 'instagram', 'threads', 'youtube', 'snapchat'];
+const providerOf = (platform) => (platform === 'instagram' ? 'facebook' : platform);
 
-let META, ACCOUNTS = [], FILE = null, DURATION = null;
+let META, ACCOUNTS = [], JOBS = [], FILE = null, DURATION = null;
 const selected = new Set(); // "accountId|format"
 
 function toast(msg, isError) {
   const t = $('#toast');
   t.textContent = msg; t.className = 'toast' + (isError ? ' error' : ''); t.hidden = false;
-  clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), isError ? 9000 : 4000);
+  clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), isError ? 9000 : 3500);
 }
-
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
   const j = await r.json().catch(() => ({}));
@@ -25,9 +38,17 @@ async function api(path, opts = {}) {
   return j;
 }
 
+// ---------- tabs ----------
+function showTab() {
+  let t = location.hash.slice(1);
+  if (!['post', 'history', 'accounts'].includes(t)) t = ACCOUNTS.length ? 'post' : 'accounts';
+  $$('.tab').forEach((s) => (s.hidden = s.id !== `tab-${t}`));
+  $$('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === t));
+}
+window.addEventListener('hashchange', showTab);
 
-// ---------- setup ----------
-const copyField = (v) => `<div class="copy"><input readonly value="${esc(v)}"><button type="button" data-copy="${esc(v)}">Copy</button></div>`;
+// ---------- setup dialog ----------
+const copyField = (v) => `<div class="copy"><input readonly value="${esc(v)}"><button type="button" class="btn" data-copy="${esc(v)}">Copy</button></div>`;
 const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t || u.replace(/^https:\/\//, '')}</a>`;
 
 const GUIDES = {
@@ -86,196 +107,181 @@ const GUIDES = {
 };
 
 let SETTINGS = {};
-async function loadSettings() { SETTINGS = await api('/api/settings'); }
-
-function renderSetup() {
-  const pub = META.publicUrl
-    ? { st: 'ok', t: 'Public address', d: META.publicUrl }
-    : META.tunnel.status === 'on' ? { st: 'ok', t: 'Temporary public link is on', d: `${META.mediaBaseUrl} — platforms download your videos from here (only video files are reachable)` }
-    : META.tunnel.status === 'starting' ? { st: 'wait', t: 'Opening a public link…', d: 'Needed so Instagram, Threads and Facebook can fetch your videos' }
-    : { st: 'bad', t: 'No public link', d: META.tunnel.error || 'Instagram, Threads and Facebook need one. Restart the app or set a Public URL under Advanced.' };
-  const rows = [
-    `<div class="srow"><span class="st ${pub.st}">${pub.st === 'ok' ? '✓' : pub.st === 'wait' ? '…' : '!'}</span>
-      <div class="txt">${esc(pub.t)}<small>${esc(pub.d)}</small></div>
-      ${META.mediaReachable ? '<button class="ghost" id="testPublic">Test</button>' : ''}</div>`,
-    ...['facebook', 'threads', 'youtube', 'snapchat'].map((k) => {
-      const ok = META.providers[k];
-      return `<div class="srow"><span class="st ${ok ? 'ok' : 'no'}">${ok ? '✓' : ''}</span>
-        <div class="txt">${GUIDES[k].title}<small>${ok ? 'API keys saved' : 'Needs API keys (one-time, ~5 minutes)'}</small></div>
-        <button class="${ok ? 'ghost' : ''}" data-setup="${k}">${ok ? 'Edit' : 'Set up'}</button></div>`;
-    }),
-  ];
-  $('#setupList').innerHTML = rows.join('');
-  clearTimeout(renderSetup._t);
-  if (!META.publicUrl && META.tunnel.status !== 'on') renderSetup._t = setTimeout(refreshMeta, 5000);
-}
-
-async function refreshMeta() { META = await api('/api/meta'); renderSetup(); renderConnect(); }
-
-$('#setupList').addEventListener('click', async (e) => {
-  if (e.target.dataset.setup) openSetup(e.target.dataset.setup);
-  if (e.target.id === 'testPublic') {
-    e.target.textContent = 'Testing…';
-    const r = await api('/api/check-public');
-    e.target.textContent = 'Test';
-    toast(r.ok ? 'Public link works ✓ — platforms can reach your videos' : `Public link not reachable: ${r.error}`, !r.ok);
-  }
-});
-$('#advancedBtn').onclick = () => openSetup('advanced');
-
 async function openSetup(key) {
-  await loadSettings();
+  SETTINGS = await api('/api/settings');
   const g = GUIDES[key];
-  $('#dlgTitle').textContent = `Set up ${g.title}`;
+  $('#dlgTitle').textContent = key === 'advanced' ? 'Advanced settings' : `Set up ${g.title}`;
   $('#dlgMsg').textContent = '';
   $('#dlgBody').innerHTML = g.steps(META) + g.fields.map(([f, label, secret, ph]) => `
     <label class="field"><span>${esc(label)}</span>
       <input name="${f}" ${secret ? 'type="password" autocomplete="new-password"' : 'autocomplete="off"'}
         value="${secret ? '' : esc(SETTINGS[f] || '')}"
-        placeholder="${secret && SETTINGS[f]?.set ? '•••••••• saved — leave empty to keep' : esc(ph || '')}"></label>`).join('');
+        placeholder="${secret && SETTINGS[f]?.set ? 'Saved. Leave empty to keep it' : esc(ph || '')}"></label>`).join('');
   $('#dlg').dataset.key = key;
   $('#dlg').showModal();
 }
-
 $('#dlgBody').addEventListener('click', (e) => {
-  const v = e.target.dataset.copy;
-  if (v) { navigator.clipboard.writeText(v); e.target.textContent = 'Copied'; setTimeout(() => (e.target.textContent = 'Copy'), 1500); }
+  const v = e.target.dataset.copy; if (!v) return;
+  navigator.clipboard.writeText(v).catch(() => {});
+  e.target.textContent = 'Copied'; setTimeout(() => (e.target.textContent = 'Copy'), 1500);
 });
-
 $('#dlgSave').addEventListener('click', async (e) => {
   e.preventDefault();
-  const body = Object.fromEntries([...$('#dlgBody').querySelectorAll('input[name]')].map((i) => [i.name, i.value]));
+  const body = Object.fromEntries($$('#dlgBody input[name]').map((i) => [i.name, i.value]));
   try {
     META = await api('/api/settings', { method: 'POST', body: JSON.stringify(body) });
     $('#dlg').close();
-    renderSetup(); renderConnect();
+    renderAccounts();
     const k = $('#dlg').dataset.key;
-    toast(k !== 'advanced' && META.providers[k] ? `Saved. Now click “Connect ${GUIDES[k].title}”.` : 'Saved');
+    toast(k !== 'advanced' && META.providers[k] ? `Saved. Now click Connect.` : 'Saved');
   } catch (err) { $('#dlgMsg').textContent = err.message; }
 });
+$('#advancedBtn').onclick = () => openSetup('advanced');
 
-// ---------- accounts ----------
-function renderConnect() {
-  $('#connectRow').innerHTML = PROVIDERS.map((p) => {
-    const ok = META.providers[p.key];
-    return `<a class="connect ${ok ? '' : 'off'}" href="${ok ? `/auth/${p.key}` : '#'}" data-needsetup="${ok ? '' : p.key}" title="${ok ? '' : 'Set up API keys first'}">
-      ${p.dots.map((d) => `<span class="dot ${d}"></span>`).join('')} Connect ${p.label}</a>`;
-  }).join('');
-}
-
-$('#connectRow').addEventListener('click', (e) => {
-  const a = e.target.closest('a'); if (a?.dataset.needsetup) { e.preventDefault(); openSetup(a.dataset.needsetup); }
-});
-
-const avatar = (a) => (a.avatar ? `<img src="${esc(a.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="ph"></span>`);
-
+// ---------- accounts tab ----------
 function renderAccounts() {
-  $('#accountList').innerHTML = ACCOUNTS.map((a) => `
-    <span class="acct">${avatar(a)}<span class="dot ${a.platform}"></span> ${esc(a.name)}
-      <button data-remove="${esc(a.id)}" title="Disconnect">✕</button></span>`).join('') ||
-    '<span class="muted">No accounts connected yet.</span>';
+  $('#providers').innerHTML = PROVIDERS.map((p) => {
+    const ready = META.providers[p.key];
+    const accs = ACCOUNTS.filter((a) => providerOf(a.platform) === p.key);
+    const status = accs.length ? `<span class="dot ok"></span>${accs.length} connected` : ready ? '<span class="dot wait"></span>Ready to connect' : '<span class="dot no"></span>Not set up';
+    const action = !ready
+      ? `<button class="btn primary" data-setup="${p.key}">Set up</button>`
+      : `<a class="btn ${accs.length ? '' : 'primary'} connect" href="/auth/${p.key}">${accs.length ? 'Reconnect' : 'Connect'}</a>`;
+    return `<div class="prov">
+      <div class="prov-head"><span class="pf-stack">${p.platforms.map((x) => pf(x)).join('')}</span>
+        <div class="t"><b>${p.label}</b><span class="muted small">${status}</span></div>
+        ${ready ? `<button class="icon-btn" data-setup="${p.key}" title="Edit API keys" aria-label="Edit API keys">⚙</button>` : ''}
+        ${action}</div>
+      ${accs.length ? accs.map((a) => `<div class="prov-acc">${pf(a.platform, 1)}<span class="nm">${esc(a.name)}</span>
+        <button class="link small" data-remove="${esc(a.id)}">Disconnect</button></div>`).join('') : `<div class="prov-acc muted small" style="padding-top:6px">${p.blurb}</div>`}
+    </div>`;
+  }).join('');
+
+  const L = META.publicUrl ? ['ok', `Public address: ${META.publicUrl}`]
+    : META.tunnel?.status === 'on' ? ['ok', 'Public link is on. Platforms can fetch your videos.']
+    : META.tunnel?.status === 'starting' ? ['wait', 'Opening a public link…']
+    : ['bad', META.tunnel?.error || 'No public link. Instagram, Threads and Facebook need one.'];
+  $('#linkStatus').innerHTML = `<span class="dot ${L[0]}"></span><span>${esc(L[1])}</span>${META.mediaReachable ? '<button class="link small" id="testPublic">Test</button>' : ''}`;
+
+  const total = ACCOUNTS.length;
+  $('#accBadge').hidden = !total; $('#accBadge').textContent = total;
+  // A problem with the public link matters when posting, so surface it on every tab.
+  const needLink = ACCOUNTS.some((a) => ['facebook', 'instagram', 'threads'].includes(a.platform)) && !META.mediaReachable && META.tunnel?.status !== 'starting';
+  $('#alert').hidden = !needLink;
+  $('#alert').innerHTML = needLink ? `<div><b>Public link is down.</b> Instagram, Threads and Facebook can't fetch your videos until it's back. ${esc(META.tunnel?.error || '')}</div>` : '';
+  clearTimeout(renderAccounts._t);
+  if (!META.publicUrl && META.tunnel?.status !== 'on') renderAccounts._t = setTimeout(async () => { META = await api('/api/meta'); renderAccounts(); }, 5000);
 }
 
-$('#accountList').addEventListener('click', async (e) => {
-  const id = e.target.dataset.remove;
-  if (!id || !confirm('Disconnect this account?')) return;
-  await api(`/api/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  [...selected].forEach((k) => k.startsWith(id + '|') && selected.delete(k));
-  await loadAccounts();
+$('#providers').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.setup) openSetup(b.dataset.setup);
+  if (b.dataset.remove && confirm('Disconnect this account?')) {
+    await api(`/api/accounts/${encodeURIComponent(b.dataset.remove)}`, { method: 'DELETE' });
+    [...selected].forEach((k) => k.startsWith(b.dataset.remove + '|') && selected.delete(k));
+    await loadAccounts();
+  }
+});
+$('#linkStatus').addEventListener('click', async (e) => {
+  if (e.target.id !== 'testPublic') return;
+  e.target.textContent = 'Testing…';
+  const r = await api('/api/check-public');
+  e.target.textContent = 'Test';
+  toast(r.ok ? 'Public link works' : `Public link not reachable: ${r.error}`, !r.ok);
 });
 
 async function loadAccounts() {
-  ACCOUNTS = await api('/api/accounts');
-  const order = ['facebook', 'instagram', 'threads', 'youtube', 'snapchat'];
-  ACCOUNTS.sort((a, b) => order.indexOf(a.platform) - order.indexOf(b.platform));
+  ACCOUNTS = (await api('/api/accounts')).sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform));
   renderAccounts(); renderTargets(); renderOverrides();
+  $('#noAccounts').hidden = ACCOUNTS.length > 0;
+  $('#composer').hidden = ACCOUNTS.length === 0;
 }
 
-// ---------- targets ----------
-function formatNote(spec) {
-  if (DURATION == null) return `≤ ${fmtDur(spec.maxSec)}`;
-  if (spec.minSec && DURATION < spec.minSec) return { warn: true, text: `needs ≥ ${spec.minSec}s`, disabled: true };
-  if (DURATION > spec.maxSec) return { warn: true, text: `trimmed to ${fmtDur(spec.maxSec)}` };
-  return '';
+// ---------- post tab ----------
+function note(spec) {
+  if (DURATION == null) return {};
+  if (spec.minSec && DURATION < spec.minSec) return { text: `needs ${spec.minSec}s+`, disabled: true };
+  if (DURATION > spec.maxSec) return { text: `cut to ${fmtDur(spec.maxSec)}`, warn: true };
+  return {};
 }
-
 function renderTargets() {
-  if (!ACCOUNTS.length) { $('#targets').innerHTML = '<p class="muted">Connect an account first.</p>'; updateSummary(); return; }
   $('#targets').innerHTML = ACCOUNTS.map((a) => {
     const p = META.formats[a.platform];
-    const fmts = Object.entries(p.formats).map(([k, spec]) => {
-      const key = `${a.id}|${k}`;
-      let n = formatNote(spec); if (typeof n === 'string') n = { text: n };
+    const chips = Object.entries(p.formats).map(([k, spec]) => {
+      const key = `${a.id}|${k}`; const n = note(spec);
       if (n.disabled) selected.delete(key);
-      return `<label class="fmt ${n.warn ? 'warn' : ''}"><input type="checkbox" data-key="${esc(key)}" ${selected.has(key) ? 'checked' : ''} ${n.disabled ? 'disabled' : ''}>
-        ${esc(spec.label)} <small>${esc(n.text)}</small></label>`;
+      return `<label class="chip ${n.warn ? 'warn' : ''}"><input type="checkbox" data-key="${esc(key)}" ${selected.has(key) ? 'checked' : ''} ${n.disabled ? 'disabled' : ''}>
+        ${esc(spec.label)}${n.text ? ` <small>${esc(n.text)}</small>` : ''}</label>`;
     }).join('');
-    return `<div class="trow"><div class="who">${avatar(a)}<div>${esc(a.name)}<small>${esc(p.label)}</small></div></div><div class="fmts">${fmts}</div></div>`;
+    return `<div class="trow"><div class="who">${pf(a.platform)}<div>${esc(a.name)}<small>${esc(p.label)}</small></div></div><div class="chips">${chips}</div></div>`;
   }).join('');
   updateSummary();
 }
-
 $('#targets').addEventListener('change', (e) => {
   const k = e.target.dataset.key; if (!k) return;
   e.target.checked ? selected.add(k) : selected.delete(k);
   updateSummary();
 });
-$('#selAll').onclick = () => { document.querySelectorAll('#targets input:not(:disabled)').forEach((i) => selected.add(i.dataset.key)); renderTargets(); };
-$('#selNone').onclick = () => { selected.clear(); renderTargets(); };
+$('#selAll').onclick = () => {
+  const boxes = $$('#targets input:not(:disabled)');
+  const all = boxes.every((i) => i.checked);
+  boxes.forEach((i) => (all ? selected.delete(i.dataset.key) : selected.add(i.dataset.key)));
+  renderTargets();
+};
 
 function updateSummary() {
   const n = selected.size;
-  $('#summary').textContent = !FILE ? 'Choose a video' : n ? `${n} post${n > 1 ? 's' : ''} across ${new Set([...selected].map((k) => k.split('|')[0])).size} account(s)` : 'Nothing selected';
+  const platforms = new Set([...selected].map((k) => ACCOUNTS.find((a) => a.id === k.split('|')[0])?.platform));
+  $('#titleField').hidden = n > 0 && !platforms.has('youtube') && !platforms.has('facebook');
+  const boxes = $$('#targets input:not(:disabled)');
+  $('#selAll').textContent = boxes.length && boxes.every((i) => i.checked) ? 'Clear' : 'Select all';
+  $('#summary').textContent = !FILE ? 'Add a video to continue' : n ? `${n} post${n > 1 ? 's' : ''} to ${platforms.size} platform${platforms.size > 1 ? 's' : ''}` : 'Pick where to post';
   $('#publish').disabled = !FILE || !n;
-  $('#publish').textContent = $('#schedule').value ? 'Schedule' : 'Publish';
+  $('#publish .lbl').textContent = $('#schedule').value ? 'Schedule' : n > 1 ? `Publish ${n} posts` : 'Publish';
 }
 $('#schedule').addEventListener('input', updateSummary);
 
 function renderOverrides() {
   const platforms = [...new Set(ACCOUNTS.map((a) => a.platform))];
-  const prev = Object.fromEntries([...document.querySelectorAll('#overrideFields textarea')].map((t) => [t.dataset.p, t.value]));
-  $('#overrideFields').innerHTML = platforms.map((p) => `
-    <label class="field"><span><span class="dot ${p}"></span> ${esc(META.formats[p].label)}</span>
-    <textarea rows="2" data-p="${p}" placeholder="Leave empty to use the main caption">${esc(prev[p] || '')}</textarea></label>`).join('') ||
-    '<p class="muted">Connect accounts to customise per platform.</p>';
+  const prev = Object.fromEntries($$('#overrideFields textarea').map((t) => [t.dataset.p, t.value]));
+  $('#overrideFields').innerHTML = platforms.length ? `<div class="field"><span>Different caption per platform <em>optional</em></span></div>` + platforms.map((p) => `
+    <label class="field"><span style="display:flex;align-items:center;gap:8px">${pf(p, 1)} ${esc(META.formats[p].label)}</span>
+    <textarea rows="2" data-p="${p}" placeholder="Same as main caption">${esc(prev[p] || '')}</textarea></label>`).join('') : '';
 }
 
-// ---------- file ----------
+// file
 const drop = $('#drop');
 ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', (e) => e.dataTransfer.files[0] && setFile(e.dataTransfer.files[0]));
 $('#file').addEventListener('change', (e) => e.target.files[0] && setFile(e.target.files[0]));
+$('#changeFile').onclick = () => $('#file').click();
 
 function setFile(f) {
   if (!f.type.startsWith('video/')) return toast('That is not a video file', true);
-  FILE = f;
+  FILE = f; DURATION = null;
   const url = URL.createObjectURL(f);
-  $('.drop-empty').hidden = true; $('.drop-file').hidden = false;
+  drop.hidden = true; $('#picked').hidden = false;
   $('#fileName').textContent = f.name;
   $('#fileMeta').textContent = `${(f.size / 1024 / 1024).toFixed(1)} MB`;
-  $('#previews').hidden = false;
-  document.querySelectorAll('.frame video').forEach((v) => { v.src = url; v.play().catch(() => {}); });
+  $$('.frame video').forEach((v) => { v.src = url; v.play().catch(() => {}); });
   const v = $('.frame video.fg');
   v.onloadedmetadata = () => {
     DURATION = Math.round(v.duration * 10) / 10;
-    $('#fileMeta').textContent += ` · ${v.videoWidth}×${v.videoHeight} · ${DURATION}s`;
+    $('#fileMeta').textContent = `${clock(DURATION)} · ${v.videoWidth}×${v.videoHeight} · ${(f.size / 1024 / 1024).toFixed(1)} MB`;
     renderTargets();
   };
   if (!$('#title').value) $('#title').value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
   updateSummary();
 }
+$$('input[name=fit]').forEach((r) => r.addEventListener('change', () => $('#frames').classList.toggle('crop', r.value === 'crop' && r.checked)));
 
-document.querySelectorAll('input[name=fit]').forEach((r) => r.addEventListener('change', () => {
-  $('#previews').classList.toggle('crop', $('input[name=fit]:checked').value === 'crop');
-}));
-
-// ---------- publish ----------
+// publish
 $('#publish').onclick = () => {
   const captions = { default: $('#caption').value };
-  document.querySelectorAll('#overrideFields textarea').forEach((t) => t.value.trim() && (captions[t.dataset.p] = t.value));
+  $$('#overrideFields textarea').forEach((t) => t.value.trim() && (captions[t.dataset.p] = t.value));
   const sched = $('#schedule').value ? new Date($('#schedule').value).getTime() : null;
-  if (sched && sched < Date.now()) return toast('Schedule time is in the past', true);
+  if (sched && sched < Date.now()) return toast('That time is in the past', true);
   const payload = {
     title: $('#title').value, captions,
     tags: $('#tags').value.split(',').map((s) => s.trim()).filter(Boolean),
@@ -285,82 +291,95 @@ $('#publish').onclick = () => {
   const fd = new FormData();
   fd.append('payload', JSON.stringify(payload));
   fd.append('video', FILE);
-
+  const btn = $('#publish'), fill = $('#publish .fill');
+  btn.disabled = true; $('#publish .lbl').textContent = 'Uploading…';
   const xhr = new XMLHttpRequest();
-  const bar = $('#progress');
-  bar.hidden = false; $('#publish').disabled = true;
-  xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.firstElementChild.style.width = `${(e.loaded / e.total) * 100}%`; };
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) fill.style.width = `${(e.loaded / e.total) * 100}%`; };
+  const done = () => { fill.style.width = '0'; updateSummary(); };
   xhr.onload = () => {
-    bar.hidden = true; bar.firstElementChild.style.width = '0';
     let res = {}; try { res = JSON.parse(xhr.responseText); } catch {}
-    if (xhr.status >= 400) { toast(res.error || 'Upload failed', true); updateSummary(); return; }
-    toast(sched ? 'Scheduled ✓' : 'Uploaded — rendering & publishing…');
-    resetForm(); loadJobs();
+    if (xhr.status >= 400) { done(); return toast(res.error || 'Upload failed', true); }
+    resetForm(); done();
+    toast(sched ? 'Scheduled' : 'Uploaded. Publishing now…');
+    location.hash = 'history';
+    loadJobs();
   };
-  xhr.onerror = () => { bar.hidden = true; toast('Network error during upload', true); updateSummary(); };
+  xhr.onerror = () => { done(); toast('Network error during upload', true); };
   xhr.open('POST', '/api/jobs'); xhr.send(fd);
 };
-
 function resetForm() {
   FILE = null; DURATION = null; $('#file').value = '';
-  $('.drop-empty').hidden = false; $('.drop-file').hidden = true; $('#previews').hidden = true;
-  document.querySelectorAll('.frame video').forEach((v) => { v.removeAttribute('src'); v.load(); });
+  drop.hidden = false; $('#picked').hidden = true;
+  $$('.frame video').forEach((v) => { v.removeAttribute('src'); v.load(); });
   ['#title', '#caption', '#tags', '#schedule'].forEach((s) => ($(s).value = ''));
-  document.querySelectorAll('#overrideFields textarea').forEach((t) => (t.value = ''));
+  $$('#overrideFields textarea').forEach((t) => (t.value = ''));
   renderTargets();
 }
 
-// ---------- jobs ----------
+// ---------- history tab ----------
 const ACTIVE = ['queued', 'running', 'rendering', 'publishing'];
+const LABEL = { queued: 'Waiting', rendering: 'Converting', publishing: 'Uploading', done: 'Posted', error: 'Failed', skipped: 'Skipped', running: 'Working', partial: 'Some failed', failed: 'Failed', scheduled: 'Scheduled' };
 let pollTimer;
 
-async function loadJobs() {
-  const list = await api('/api/jobs');
-  $('#jobs').innerHTML = list.map((j) => `
-    <div class="job">
-      <div class="job-head">
-        <div><strong>${esc(j.title || j.originalName)}</strong>
-          <span class="badge ${j.status}">${j.status}</span>
-          <div class="muted" style="font-size:13px">${j.scheduledAt && j.status === 'scheduled' ? 'Scheduled for ' + new Date(j.scheduledAt).toLocaleString() : new Date(j.createdAt).toLocaleString()}
-            · ${j.info?.width}×${j.info?.height} · ${j.info?.duration?.toFixed(1)}s</div></div>
-        <div class="job-actions">
-          ${j.status === 'scheduled' ? `<button class="ghost" data-run="${j.id}">Post now</button>` : ''}
-          ${j.targets.some((t) => t.status === 'error' && t.platform) && !ACTIVE.includes(j.status) ? `<button class="ghost" data-retry="${j.id}">Retry failed</button>` : ''}
-          <button class="ghost" data-del="${j.id}">${j.status === 'scheduled' ? 'Cancel' : 'Delete'}</button>
-        </div>
-      </div>
-      <div class="tlist">${j.targets.map((t) => `
-        <div class="titem"><span class="dot ${t.platform}"></span> ${esc(t.accountName)} · ${esc(t.formatLabel || t.format)}
-          <span class="badge ${t.status}">${t.status}</span>
-          ${t.trimmed ? '<small class="muted">trimmed</small>' : ''}
-          ${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">View post ↗</a>` : ''}
-          ${t.error ? `<div class="err">${esc(t.error)}</div>` : ''}</div>`).join('')}
-      </div>
-    </div>`).join('') || '<p class="muted">No posts yet.</p>';
-
-  clearTimeout(pollTimer);
-  if (list.some((j) => ACTIVE.includes(j.status) || j.targets.some((t) => ACTIVE.includes(t.status)))) pollTimer = setTimeout(loadJobs, 3000);
-  else if (list.some((j) => j.status === 'scheduled')) pollTimer = setTimeout(loadJobs, 30000);
+function renderJobs() {
+  const running = JOBS.filter((j) => ACTIVE.includes(j.status)).length;
+  $('#histBadge').hidden = !running; $('#histBadge').textContent = running;
+  if (!JOBS.length) { $('#jobs').innerHTML = `<div class="empty"><h2>Nothing posted yet</h2><p>Your posts and their status show up here.</p><a class="btn primary" href="#post">Make a post</a></div>`; return; }
+  $('#jobs').innerHTML = JOBS.map((j) => {
+    const ts = j.targets.filter((t) => t.status !== 'skipped');
+    const c = (s) => ts.filter((t) => s.includes(t.status)).length;
+    const d = c(['done']), e = c(['error']), w = ts.length - d - e;
+    const pct = (x) => (ts.length ? (x / ts.length) * 100 : 0);
+    const busy = ACTIVE.includes(j.status);
+    const platforms = [...new Set(j.targets.map((t) => t.platform).filter(Boolean))];
+    const sumText = j.status === 'scheduled' ? `Goes out ${new Date(j.scheduledAt).toLocaleString()}`
+      : busy ? `${d} of ${ts.length} posted…` : e ? `${d} of ${ts.length} posted, ${e} failed` : `All ${d} posted`;
+    const open = busy || e > 0 ? 'open' : '';
+    return `<div class="job">
+      <div class="job-top"><div class="t"><b>${esc(j.title || j.originalName)}</b>
+        <div class="muted small">${ago(j.createdAt)} · ${j.info?.duration ? clock(j.info.duration) : ''}</div></div>
+        <span class="pf-stack">${platforms.map((p) => pf(p, 1)).join('')}</span></div>
+      ${j.status === 'scheduled' ? '' : `<div class="progress"><i class="d" style="width:${pct(d)}%"></i><i class="e" style="width:${pct(e)}%"></i><i class="w" style="width:${busy ? pct(w) : 0}%"></i></div>`}
+      <div class="job-sum"><span>${sumText}</span><span>
+        ${j.status === 'scheduled' ? `<button class="link small" data-run="${j.id}">Post now</button>` : ''}
+        ${e && !busy ? `<button class="link small" data-retry="${j.id}">Retry failed</button>` : ''}
+        <button class="link small" data-del="${j.id}" style="color:var(--muted)">${j.status === 'scheduled' ? 'Cancel' : 'Remove'}</button></span></div>
+      <details ${open}><summary>Details</summary><div class="tlist">${j.targets.map((t) => `
+        <div class="titem">${pf(t.platform, 1)}<span class="nm">${esc(t.accountName)} · ${esc(t.formatLabel || t.format)}${t.trimmed ? ' <span class="muted small">(cut)</span>' : ''}</span>
+          ${t.link ? `<a class="small" href="${esc(t.link)}" target="_blank" rel="noopener">View</a>` : ''}
+          <span class="pill ${t.status}">${LABEL[t.status] || t.status}</span>
+          ${t.error ? `<div class="why ${t.status === 'skipped' ? 'skip' : ''}">${esc(t.error)}</div>` : ''}</div>`).join('')}
+      </div></details></div>`;
+  }).join('');
 }
 
+async function loadJobs() {
+  JOBS = await api('/api/jobs');
+  // keep open/closed state of details across refreshes
+  const openIds = new Set($$('.job details[open]').map((d) => d.closest('.job').querySelector('[data-del]')?.dataset.del));
+  renderJobs();
+  $$('.job').forEach((el) => { const id = el.querySelector('[data-del]')?.dataset.del; if (openIds.has(id)) el.querySelector('details').open = true; });
+  clearTimeout(pollTimer);
+  if (JOBS.some((j) => ACTIVE.includes(j.status) || j.targets.some((t) => ACTIVE.includes(t.status)))) pollTimer = setTimeout(loadJobs, 2500);
+  else if (JOBS.some((j) => j.status === 'scheduled')) pollTimer = setTimeout(loadJobs, 30000);
+}
 $('#jobs').addEventListener('click', async (e) => {
   const d = e.target.dataset;
   if (d.retry) await api(`/api/jobs/${d.retry}/retry`, { method: 'POST' });
   if (d.run) await api(`/api/jobs/${d.run}/run-now`, { method: 'POST' });
-  if (d.del && confirm('Remove this from the list? Published posts stay live.')) await api(`/api/jobs/${d.del}`, { method: 'DELETE' });
+  if (d.del && confirm('Remove this from history? Published posts stay live.')) await api(`/api/jobs/${d.del}`, { method: 'DELETE' });
   if (d.retry || d.run || d.del) setTimeout(loadJobs, 300);
 });
 
 // ---------- boot ----------
 (async () => {
   const q = new URLSearchParams(location.search);
-  if (q.get('connected')) toast(`Connected: ${q.get('connected')}`);
-  if (q.get('error')) toast(q.get('error'), true);
-  if (q.size) history.replaceState(null, '', '/');
+  if (q.get('connected')) { toast(`Connected ${q.get('connected')}`); location.hash = 'accounts'; }
+  if (q.get('error')) { toast(q.get('error'), true); location.hash = 'accounts'; }
+  if (q.size) history.replaceState(null, '', '/' + location.hash);
   META = await api('/api/meta');
-  renderSetup();
-  renderConnect();
-  if (q.get('setup')) openSetup(q.get('setup'));
   await loadAccounts();
+  showTab();
+  if (q.get('setup')) openSetup(q.get('setup'));
   await loadJobs();
 })();

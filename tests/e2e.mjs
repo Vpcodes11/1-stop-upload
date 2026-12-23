@@ -75,7 +75,7 @@ try {
   console.log('\n2. Connect accounts (OAuth)');
   for (const p of ['facebook', 'threads', 'youtube', 'snapchat']) {
     await page.click(`a.connect[href="/auth/${p}"]`);
-    await page.waitForURL(`${APP}/`);
+    await page.waitForURL((u) => u.pathname === "/" && !u.search);
     await page.waitForSelector('#toast:not([hidden])');
     const t = await page.textContent('#toast');
     check(`Connect ${p}`, t.startsWith('Connected'), t);
@@ -86,19 +86,19 @@ try {
 
   // 3. Compose + publish to every format
   console.log('\n3. Publish one video to all 11 formats');
-  await page.reload();
+  await page.goto(`${APP}/#post`); await page.reload();
   await page.setInputFiles('#file', longVideo);
-  await page.waitForFunction(() => document.querySelector('#fileMeta').textContent.includes('70'));
+  await page.waitForFunction(() => document.querySelector('#fileMeta').textContent.includes('1:10'));
   await page.fill('#title', 'Dummy Coffee — Winter Menu');
   await page.fill('#caption', 'New winter drinks are here ☕ #coffee');
+  await page.click('.more summary');
   await page.fill('#tags', 'coffee, winter');
-  await page.click('.overrides summary');
   await page.fill('#overrideFields textarea[data-p="youtube"]', 'YouTube-only description');
   await page.selectOption('#privacy', 'unlisted');
   await page.click('#selAll');
   const nSel = await page.$$eval('#targets input:checked', (els) => els.length);
   check('All 11 formats selectable', nSel === 11, `${nSel} selected`);
-  const trimmedNotes = await page.$$eval('.fmt.warn', (els) => els.map((e) => e.textContent.trim().replace(/\s+/g, ' ')));
+  const trimmedNotes = await page.$$eval('.chip.warn', (els) => els.map((e) => e.textContent.trim().replace(/\s+/g, ' ')));
   check('UI warns which formats get trimmed', trimmedNotes.length === 4, trimmedNotes.join(' | '));
   await page.screenshot({ path: path.join(shotDir, 'e2e-1-compose.png'), fullPage: true });
   await page.click('#publish');
@@ -112,7 +112,7 @@ try {
 
   // 4. Retry failed from the UI
   console.log('\n4. Retry failed post');
-  await page.reload();
+  await page.goto(`${APP}/#history`); await page.reload();
   await page.click(`[data-retry="${job.id}"]`);
   await sleep(500);
   j = await waitJob(job.id, (x) => !['queued', 'running'].includes(x.status) && !x.targets.some((t) => ['rendering', 'publishing'].includes(t.status)));
