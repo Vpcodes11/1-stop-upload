@@ -90,7 +90,7 @@ try {
   await page.setInputFiles('#file', longVideo);
   await page.waitForFunction(() => document.querySelector('#fileMeta').textContent.includes('1:10'));
   await page.fill('#title', 'Dummy Coffee — Winter Menu');
-  await page.fill('#caption', 'New winter drinks are here ☕ #coffee');
+  await page.fill('#caption', 'New winter drinks are here ☕\n#coffee');
   await page.click('.more summary');
   await page.fill('#tags', 'coffee, winter');
   await page.fill('#overrideFields textarea[data-p="youtube"]', 'YouTube-only description');
@@ -141,8 +141,11 @@ try {
   check('YouTube: per-platform caption, tags, unlisted', yt.every((p) => p.caption === 'YouTube-only description' && p.privacy === 'unlisted' && p.tags?.join() === 'coffee,winter'));
   check('YouTube Short title gets #Shorts', yt.find((p) => p.format === 'short')?.title.endsWith('#Shorts'));
   check('Other platforms got the main caption', posts.filter((p) => ['facebook', 'instagram', 'threads'].includes(p.platform) && p.caption !== undefined && p.format !== 'story')
-    .every((p) => p.caption === 'New winter drinks are here ☕ #coffee'));
+    .every((p) => p.caption === 'New winter drinks are here ☕\n#coffee'));
   check('Snapchat upload was encrypted and decrypted correctly', posts.filter((p) => p.platform === 'snapchat').length === 2);
+  const fbConsent = mock.log.tokens.find((t) => t.consent === 'fb-code');
+  check('Facebook login asks only for needed permissions', fbConsent?.scope?.includes('pages_manage_posts') && !fbConsent.scope.includes('publish_video'), fbConsent?.scope);
+  check('Snapchat post ids are saved', j.targets.filter((t) => t.platform === 'snapchat').every((t) => /^snap\d+/.test(t.postId || '')));
   check('Meta platforms downloaded from the public /media URL', posts.filter((p) => ['facebook', 'instagram', 'threads'].includes(p.platform)).every((p) => p.source.startsWith(`${APP}/media/`)));
 
   // 6. Edge cases

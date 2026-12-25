@@ -24,6 +24,7 @@ export const config = {
   meta: {
     get appId() { return pick('metaAppId', 'META_APP_ID'); },
     get appSecret() { return pick('metaAppSecret', 'META_APP_SECRET'); },
+    get configId() { return pick('metaConfigId', 'META_CONFIG_ID'); },
     version: process.env.META_GRAPH_VERSION || 'v21.0',
   },
   threads: {
@@ -50,7 +51,7 @@ export const redirectUri = (provider) => {
 // Keys the Setup screen may edit, and which of them are secret (never sent back to the browser).
 export const SETTING_KEYS = {
   publicBaseUrl: false, appPassword: true,
-  metaAppId: false, metaAppSecret: true,
+  metaAppId: false, metaAppSecret: true, metaConfigId: false,
   threadsAppId: false, threadsAppSecret: true,
   googleClientId: false, googleClientSecret: true,
   snapClientId: false, snapClientSecret: true,

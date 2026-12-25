@@ -5,15 +5,16 @@ import { accounts } from '../store.js';
 
 const G = () => `https://graph.facebook.com/${config.meta.version}`;
 const SCOPES = [
-  'pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'publish_video',
+  'pages_show_list', 'pages_read_engagement', 'pages_manage_posts',
   'business_management', 'instagram_basic', 'instagram_content_publish',
 ];
 
 export function authUrl(state) {
   const u = new URL(`https://www.facebook.com/${config.meta.version}/dialog/oauth`);
   u.search = new URLSearchParams({
-    client_id: config.meta.appId, redirect_uri: redirectUri('facebook'), state,
-    scope: SCOPES.join(','), response_type: 'code',
+    client_id: config.meta.appId, redirect_uri: redirectUri('facebook'), state, response_type: 'code',
+    // "Facebook Login for Business" apps pick permissions in a saved configuration; classic apps list them.
+    ...(config.meta.configId ? { config_id: config.meta.configId } : { scope: SCOPES.join(',') }),
   });
   return external(u);
 }

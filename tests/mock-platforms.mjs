@@ -46,7 +46,7 @@ export function startMock(port) {
   const consent = (code) => (req, res) => {
     const u = new URL(req.query.redirect_uri);
     u.searchParams.set('code', code); u.searchParams.set('state', req.query.state);
-    log.tokens.push({ consent: code, scope: req.query.scope });
+    log.tokens.push({ consent: code, scope: req.query.scope, config_id: req.query.config_id });
     res.redirect(u.toString());
   };
   app.get(`/www.facebook.com/${V}/dialog/oauth`, consent('fb-code'));
@@ -168,11 +168,13 @@ export function startMock(port) {
   app.post(`${S}/:pid/media`, (req, res) => {
     if (!need(tokenOf(req) === 'snap-token' && req.body.key && req.body.iv, res, 'snap media: missing key/iv')) return;
     const m = id(); state.snapMedia[m] = { key: req.body.key, iv: req.body.iv, parts: {} };
-    res.json({ media_id: m, add_path: `/v1/public_profiles/${req.params.pid}/media/${m}/multipart-upload-v2`, finalize_path: `/v1/public_profiles/${req.params.pid}/media/${m}/multipart-upload-v2` });
+    const base = `/us/v1/public_profiles/${req.params.pid}/media/${m}/multipart-upload-v2`;
+    res.json({ request_status: 'SUCCESS', media_id: m, add_path: `${base}?action=ADD`, finalize_path: `${base}?action=FINALIZE` });
   });
-  app.post(`${S}/:pid/media/:m/multipart-upload-v2`, multer({ storage: multer.memoryStorage() }).single('file'), (req, res) => {
+  app.post('/businessapi.snapchat.com/us/v1/public_profiles/:pid/media/:m/multipart-upload-v2', multer({ storage: multer.memoryStorage() }).single('file'), (req, res) => {
     const m = state.snapMedia[req.params.m];
     if (!need(m && tokenOf(req) === 'snap-token', res, 'snap upload: bad request')) return;
+    if (!need(req.query.action === req.body.action, res, `snap upload: ?action=${req.query.action} vs body ${req.body.action}`)) return;
     if (req.body.action === 'ADD') { m.parts[req.body.part_number] = req.file.buffer; return res.json({ result: 'ok' }); }
     // FINALIZE: reassemble + decrypt; a bad key/iv or missing part fails here
     try {
@@ -186,8 +188,9 @@ export function startMock(port) {
     app.post(`${S}/:pid/${route}`, (req, res) => {
       const m = state.snapMedia[req.body.media_id];
       if (!need(m?.video, res, `snap ${route}: media not finalized`)) return;
+      if (format === 'spotlight' && !need(req.body.locale && !/\n/.test(req.body.description || ''), res, 'spotlight: needs locale and a one-line description')) return;
       record('snapchat', format, m.video, { caption: req.body.description });
-      res.json({ id: id() });
+      res.json({ request_status: 'SUCCESS', [format === 'spotlight' ? 'spotlight_id' : 'story_id']: `snap${id()}` });
     });
   }
 

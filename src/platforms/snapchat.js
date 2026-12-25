@@ -1,7 +1,8 @@
 // Snapchat Public Profile API (Stories + Spotlight).
-// NOTE: This API is allowlist-only. Snap gives approved partners the reference docs; the flow below follows
-// the documented shape (AES-encrypted media → container with key/iv → multipart upload in ≤32MB parts → finalize → post).
-// If Snap's docs for your app show different paths or field names, change them only in ENDPOINTS below.
+// This API is allowlist-only. Flow (Snap's "Profile Asset Management"): encrypt the video with AES-256-CBC
+// (PKCS#7) under a fresh key/IV → create a media object with them → upload the ciphertext in parts of up to
+// 32 MB to add_path (action=ADD) → finalize_path (action=FINALIZE) → post the media id to Spotlight or Stories.
+// add_path/finalize_path are paths on the same API host and carry their own ?action= query.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { config, redirectUri } from '../config.js';
@@ -85,8 +86,9 @@ export async function publish(acc, format, { file, caption }) {
   const auth = { Authorization: `Bearer ${token}` };
   const r = format === 'spotlight'
     ? await request(ENDPOINTS.spotlight(acc.profileId), {
-        method: 'POST', headers: auth, json: { media_id: mediaId, description: (caption || '').slice(0, 160), locale: 'en_US' },
+        method: 'POST', headers: auth,
+        json: { media_id: mediaId, description: (caption || '').replace(/\s*\n+\s*/g, ' ').trim().slice(0, 160), locale: 'en_US' },
       })
     : await request(ENDPOINTS.story(acc.profileId), { method: 'POST', headers: auth, json: { media_id: mediaId } });
-  return { id: r.id || r.snap_id || mediaId };
+  return { id: r.spotlight_id || r.story_id || r.id || mediaId };
 }

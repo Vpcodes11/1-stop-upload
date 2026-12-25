@@ -54,11 +54,12 @@ const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t || u.r
 const GUIDES = {
   facebook: {
     title: 'Facebook + Instagram',
-    fields: [['metaAppId', 'App ID'], ['metaAppSecret', 'App secret', true]],
+    fields: [['metaAppId', 'App ID'], ['metaAppSecret', 'App secret', true], ['metaConfigId', 'Configuration ID (only with Facebook Login for Business)', false, 'Leave empty for classic Facebook Login']],
     steps: (m) => `<ol>
       <li>Open ${link('https://developers.facebook.com/apps')} and click <b>Create app</b>. Pick the use cases for managing a <b>Facebook Page</b> and <b>Instagram content</b> (app type <b>Business</b> if asked).</li>
-      <li>Add the product <b>Facebook Login for Business</b> (or Facebook Login). In its <b>Settings</b>, paste this into <b>Valid OAuth Redirect URIs</b>:${copyField(m.redirectUris.facebook)}</li>
-      <li>Under <b>Use cases → Customize</b>, add these permissions: <code>pages_show_list</code> <code>pages_read_engagement</code> <code>pages_manage_posts</code> <code>publish_video</code> <code>business_management</code> <code>instagram_basic</code> <code>instagram_content_publish</code>.</li>
+      <li>In the app's <b>Facebook Login</b> settings, paste this into <b>Valid OAuth Redirect URIs</b>:${copyField(m.redirectUris.facebook)}</li>
+      <li>Under <b>Use cases → Customize</b>, add these permissions: <code>pages_show_list</code> <code>pages_read_engagement</code> <code>pages_manage_posts</code> <code>business_management</code> <code>instagram_basic</code> <code>instagram_content_publish</code>.</li>
+      <li>If your app uses <b>Facebook Login for Business</b>, create a <b>Configuration</b> (user access token) with those permissions and paste its ID in the last box below. Otherwise leave that box empty.</li>
       <li>Go to <b>App settings → Basic</b> and copy the <b>App ID</b> and <b>App secret</b> below.</li>
       <li>Your Instagram must be a <b>Professional</b> (Business or Creator) account <b>linked to your Facebook Page</b>.</li>
     </ol>
